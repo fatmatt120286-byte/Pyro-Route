@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PyroRoute v3</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#eef2f7;color:#111827}
+*{box-sizing:border-box}body{margin:0}.app{max-width:900px;margin:auto;padding:14px}
+header{padding:8px 4px 16px}.logo{font-size:30px;font-weight:900}.sub{color:#64748b}
+.card{background:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 3px 14px #0000000c}
+h2,h3{margin:4px 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:12px;font-weight:800;display:block;margin:10px 0 6px}
+input,select{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;font-size:16px}
+button{width:100%;padding:14px;border:0;border-radius:12px;font-size:16px;font-weight:800;margin-top:10px;background:#111827;color:#fff}
+button.alt{background:#e2e8f0;color:#111827}.pill{display:inline-block;background:#e2e8f0;border-radius:99px;padding:6px 9px;margin:2px;font-size:12px;font-weight:750}
+.notice{padding:12px;border-radius:12px;margin:8px 0}.warn{background:#fff7ed}.danger{background:#fef2f2}.good{background:#ecfdf5}.blue{background:#eff6ff}
+.small{font-size:12px;color:#64748b}.source a{color:#2563eb}
+ol{padding-left:22px}.saved{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #e5e7eb}
+.saved button{width:auto;margin:0;padding:8px 10px;font-size:13px}.hidden{display:none}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+@media print{button,.saved,#savedCard{display:none!important}.card{box-shadow:none;border:1px solid #ddd}}
+</style></head>
+<body><div class="app">
+<header><div class="logo">🚛 PyroRoute</div><div class="sub">Commercial Hazmat & Fireworks Route Review · v3</div></header>
+
+<div class="card"><h2>Shipment & vehicle profile</h2>
+<label>Origin</label><input id="origin" placeholder="Fort Worth, TX">
+<label>Destination</label><input id="destination" placeholder="Show site / magazine / customer">
+<div class="grid">
+<div><label>Material</label><select id="material">
+<option value="UN0335">UN0335 — Fireworks, 1.3G</option>
+<option value="UN0336">UN0336 — Fireworks, 1.4G</option>
+<option value="UN0431">UN0431 — Articles, pyrotechnic, 1.4G</option>
+<option value="OTHER">Other Class 1</option></select></div>
+<div><label>UN / NA number</label><input id="un" value="UN0335"></div>
+</div>
+<div class="grid">
+<div><label>Gross vehicle weight (lb)</label><input id="weight" type="number" placeholder="e.g. 78000"></div>
+<div><label>Net explosive weight (lb)</label><input id="new" type="number" placeholder="From shipping papers"></div>
+</div>
+<div class="grid">
+<div><label>Trailer</label><select id="trailer"><option>53 ft</option><option>48 ft</option><option>Other</option></select></div>
+<div><label>Vehicle height (ft)</label><input id="height" type="number" step=".1" placeholder="e.g. 13.5"></div>
+</div>
+<div class="grid">
+<div><label>Vehicle width (ft)</label><input id="width" type="number" step=".1" placeholder="e.g. 8.5"></div>
+<div><label>Placarded</label><select id="placarded"><option>Yes</option><option>No</option></select></div>
+</div>
+<div class="grid">
+<div><label>Route preference</label><select id="preference"><option>Safest / restriction-aware</option><option>Shortest</option><option>Fastest</option></select></div>
+<div><label>Rush-hour avoidance</label><select id="rush"><option>Yes</option><option>No</option></select></div>
+</div>
+<button onclick="review()">Analyze shipment & route requirements</button></div>
+
+<div id="results" class="hidden">
+<div class="card"><h2>Route analysis</h2><div id="summary"></div><div id="alerts"></div>
+<div class="notice blue"><b>How v3 works:</b> It creates a restriction-aware review from the shipment/vehicle data and provides the official federal hazmat-route registry for checking designated routes. It does not yet receive live road-segment restriction data, so it cannot certify a particular turn-by-turn route.</div>
+<button onclick="openRegistry()">Open FMCSA National Hazmat Route Registry</button>
+<button onclick="apple()"> Navigate in Apple Maps</button>
+<button onclick="google()">🗺️ Navigate in Google Maps</button>
+<button class="alt" onclick="printReport()">Print / Save report</button></div>
+
+<div class="card"><h3>Route verification points</h3><ol id="routeChecks"></ol></div>
+
+<div class="card"><h3>Driver pre-departure checklist</h3><div id="checks"></div></div>
+
+<div class="card"><h3>Federal references</h3>
+<div class="source small">
+<p><a target="_blank" href="https://www.fmcsa.dot.gov/regulations/hazardous-materials/national-hazardous-materials-route-registry-state">FMCSA — National Hazardous Materials Route Registry by State</a></p>
+<p><a target="_blank" href="https://www.ecfr.gov/current/title-49/subtitle-B/chapter-I/subchapter-C/part-397">49 CFR Part 397 — Transportation of Hazardous Materials; Driving and Parking Rules</a></p>
+<p><a target="_blank" href="https://www.phmsa.dot.gov/hazmat/energetic-materials-approvals/fireworks">PHMSA — Fireworks</a></p>
+<p><a target="_blank" href="https://www.phmsa.dot.gov/faqs/fireworks-faqs">PHMSA — Fireworks FAQs</a></p>
+</div></div>
+
+<div class="card" id="savedCard"><h3>Saved trips</h3><div id="saved"></div></div>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const fields=["origin","destination","material","un","weight","new","trailer","height","width","placarded","preference","rush"];
+$("material").addEventListener("change",()=>{let m=$("material").value;$("un").value=m==="UN0335"?"UN0335":m==="UN0336"?"UN0336":m==="UN0431"?"UN0431":""});
+function data(){let x={};fields.forEach(k=>x[k]=$(k).value.trim());return x}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function review(){
+ const x=data();if(!x.origin||!x.destination){alert("Enter an origin and destination.");return}
+ $("results").classList.remove("hidden");
+ $("summary").innerHTML=`<span class="pill">${esc(x.material)}</span><span class="pill">${esc(x.un)}</span><span class="pill">${esc(x.trailer)}</span><span class="pill">${esc(x.preference)}</span><p><b>${esc(x.origin)}</b> → <b>${esc(x.destination)}</b></p><div class="small">GVW: ${x.weight?esc(x.weight)+" lb":"not entered"} · NEW: ${x.new?esc(x.new)+" lb":"not entered"} · Height: ${x.height?esc(x.height)+" ft":"not entered"} · Width: ${x.width?esc(x.width)+" ft":"not entered"} · Placarded: ${esc(x.placarded)}</div>`;
+ let a=[];
+ if(x.material==="UN0335") a.push(["warn","UN0335 / 1.3G selected. Verify the exact EX classification, shipping description, quantity and shipping papers."]);
+ if(x.material==="UN0336") a.push(["warn","UN0336 / 1.4G selected. Verify whether the material is consumer or professional-use and confirm its exact approval/shipping description."]);
+ if(x.material==="UN0431") a.push(["warn","UN0431 / 1.4G technical pyrotechnics selected. Verify the exact shipping description and approval."]);
+ if(x.new && Number(x.new)>55) a.push(["warn","NEW exceeds 55 lb. This can trigger additional federal hazmat requirements depending on the material and circumstances; verify the applicable rules."]);
+ if(x.height && Number(x.height)>13.5) a.push(["danger","Height exceeds 13.5 ft. Treat every clearance as a verification item before departure."]);
+ if(x.width && Number(x.width)>8.5) a.push(["danger","Width exceeds 8.5 ft. Verify oversize routing/permit requirements."]);
+ if(x.weight && Number(x.weight)>80000) a.push(["danger","GVW exceeds 80,000 lb. Verify axle, bridge, state and permit requirements."]);
+ if(x.placarded==="No") a.push(["warn","Placarded = No. Confirm placarding from the actual load and HMR; PyroRoute does not determine placarding."]);
+ if(x.rush==="Yes") a.push(["blue","Route preference requests rush-hour avoidance. Verify current traffic, construction and closures at departure."]);
+ $("alerts").innerHTML=a.length?a.map(v=>`<div class="notice ${v[0]}">⚠️ ${v[1]}</div>`).join(""):`<div class="notice good">✓ No input warning triggered. This is not a compliance determination.</div>`;
+ $("routeChecks").innerHTML=[
+ "Check the FMCSA National Hazardous Materials Route Registry for every state on the trip.",
+ "Check state DOT and local hazmat-route restrictions, including designated city routes.",
+ "Check bridges, tunnels, low clearances, weight limits and commercial-vehicle restrictions.",
+ "Check construction/closures and confirm the final route immediately before departure.",
+ "Confirm the route does not conflict with any restriction applicable to the exact hazardous material/load."
+ ].map(v=>`<li>${v}</li>`).join("");
+ $("checks").innerHTML=["Shipping papers match the load","UN number / proper shipping name / hazard class verified","EX approval / classification verified where applicable","Placards and labels verified","Load securement and packaging verified","Hazmat route registry checked for each state","State/local restrictions checked","Bridge/tunnel/clearance/weight restrictions checked","Permits/registrations verified","Emergency response information available"].map(v=>`<label style="font-weight:600"><input type="checkbox" style="width:auto;margin-right:8px">${v}</label>`).join("");
+save(x);renderSaved();window.scrollTo({top:$("results").offsetTop-8,behavior:"smooth"})
+}
+function openRegistry(){window.open("https://www.fmcsa.dot.gov/regulations/hazardous-materials/national-hazardous-materials-route-registry-state","_blank")}
+function apple(){let x=data();if(!x.origin||!x.destination){alert("Enter origin and destination first.");return}let u="https://maps.apple.com/?saddr="+encodeURIComponent(x.origin)+"&daddr="+encodeURIComponent(x.destination)+"&dirflg=d";window.location.href=u}
+function google(){let x=data();if(!x.origin||!x.destination){alert("Enter origin and destination first.");return}let u="https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(x.origin)+"&destination="+encodeURIComponent(x.destination)+"&travelmode=driving";window.location.href=u}
+function printReport(){window.print()}
+function save(x){let a=JSON.parse(localStorage.getItem("pyroRouteTrips")||"[]");a=a.filter(t=>!(t.origin===x.origin&&t.destination===x.destination));a.unshift({...x,saved:new Date().toLocaleString()});localStorage.setItem("pyroRouteTrips",JSON.stringify(a.slice(0,15)))}
+function renderSaved(){let a=JSON.parse(localStorage.getItem("pyroRouteTrips")||"[]");$("saved").innerHTML=a.length?a.map((t,i)=>`<div class="saved"><div><b>${esc(t.origin)} → ${esc(t.destination)}</b><div class="small">${esc(t.un)} · ${esc(t.saved)}</div></div><button onclick="loadTrip(${i})">Load</button></div>`).join(""):"<div class='small'>No saved trips yet.</div>"}
+function loadTrip(i){let a=JSON.parse(localStorage.getItem("pyroRouteTrips")||"[]"),x=a[i];if(!x)return;fields.forEach(k=>$(k).value=x[k]||"");review()}
+renderSaved();
+</script></body></html>
